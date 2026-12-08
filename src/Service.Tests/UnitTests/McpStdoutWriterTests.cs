@@ -217,10 +217,11 @@ namespace Azure.DataApiBuilder.Service.Tests.UnitTests
                 inner.WriteEntered.Wait(TimeSpan.FromSeconds(5)),
                 "The test writer did not enter its blocking write.");
 
-            Task dispose = Task.Run(writer.Dispose);
+            // Dedicated thread so a starved thread pool on busy CI agents cannot delay the call itself.
+            Task dispose = Task.Factory.StartNew(writer.Dispose, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
             Assert.AreSame(
                 dispose,
-                await Task.WhenAny(dispose, Task.Delay(TimeSpan.FromSeconds(1))),
+                await Task.WhenAny(dispose, Task.Delay(TimeSpan.FromSeconds(5))),
                 "Disposal must not wait indefinitely for a blocked stdout write.");
 
             writer.WriteLine("after-dispose");
